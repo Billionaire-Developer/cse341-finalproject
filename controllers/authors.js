@@ -1,99 +1,142 @@
 const mongodb = require('../data/database');
 const ObjectId = require('mongodb').ObjectId;
 
-
-// GET ALL
+// GET ALL AUTHORS
 const getAllAuthors = async (req, res) => {
     //#swagger.tags=['authors']
     try {
-        const result = await mongodb.getDatabase().db().collection('authors').find().toArray();
-    
-        res.setHeader('Content-Type', 'application/json');
+        const result = await mongodb.getDatabase()
+            .db()
+            .collection('authors')
+            .find()
+            .toArray();
+
         res.status(200).json(result);
     } catch (err) {
         res.status(500).json({ message: err.message });
     }
 };
 
-// GET SINGLE
+// GET AUTHOR BY ID
 const getAuthorById = async (req, res) => {
     //#swagger.tags=['authors']
     try {
-        const userId = new ObjectId(req.params.id);
-        const result = await mongodb.getDatabase().db().collection('authors').find({_id: userId}).toArray();
-        
-        res.setHeader('Content-Type', 'application/json');
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: "Invalid Author ID" });
+        }
 
-        if (!result) {
-            return res.status(404).json({
-                message: "Author not found"
-            });
+        const authorId = new ObjectId(req.params.id);
+
+        const result = await mongodb.getDatabase()
+            .db()
+            .collection('authors')
+            .find({ _id: authorId })
+            .toArray();
+
+        if (!result.length) {
+            return res.status(404).json({ message: "Author not found" });
         }
 
         res.status(200).json(result[0]);
+
     } catch (err) {
         res.status(500).json({ message: err.message });
     }
 };
 
-// POST
+// CREATE AUTHOR
 const createAuthor = async (req, res) => {
     //#swagger.tags=['authors']
-    const authors = {
-        name: req.body.name,
-        biography: req.body.biography,
-        nationality: req.body.nationality
-    };
     try {
-        const response = await mongodb.getDatabase().db().collection('authors').insertOne(authors);
-        if (response.acknowledged) {
-            res.status(204).send();
-        } else {
-            res.status(500).json(response.error || 'Some error occured while creating the Author');
+        const { name, biography, nationality } = req.body;
+
+        if (!name) {
+            return res.status(400).json({ message: "Name is required" });
         }
+
+        const author = {
+            name,
+            biography,
+            nationality
+        };
+
+        const response = await mongodb.getDatabase()
+            .db()
+            .collection('authors')
+            .insertOne(author);
+
+        if (response.acknowledged) {
+            res.status(201).json({ id: response.insertedId });
+        } else {
+            res.status(500).json({ message: "Failed to create author" });
+        }
+
     } catch (err) {
-        res.status(400).json({
-            message: err.message
-        });
+        res.status(400).json({ message: err.message });
     }
 };
 
-// PUT
+// UPDATE AUTHOR
 const updateAuthor = async (req, res) => {
     //#swagger.tags=['authors']
-    const userId = new ObjectId(req.params.id);
-    const authors = {
-        name: req.body.name,
-        biography: req.body.biography,
-        nationality: req.body.nationality
-    };
     try {
-         const response = await mongodb.getDatabase().db().collection('authors').replaceOne({_id: userId}, authors);
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: "Invalid Author ID" });
+        }
+
+        const authorId = new ObjectId(req.params.id);
+
+        const { name, biography, nationality } = req.body;
+
+        if (!name) {
+            return res.status(400).json({ message: "Name is required" });
+        }
+
+        const author = {
+            name,
+            biography,
+            nationality
+        };
+
+        const response = await mongodb.getDatabase()
+            .db()
+            .collection('authors')
+            .replaceOne({ _id: authorId }, author);
+
         if (response.modifiedCount > 0) {
             res.status(204).send();
         } else {
-            res.status(500).json(response.error || 'Some error occured while updating the author')
+            res.status(404).json({ message: "Author not found" });
         }
-    } catch (error) {
-        console.error('Database Error:', error);
-        res.status(500).json(error.message || 'Some error occurred while updating the author');
+
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
 };
 
-// DELETE
+// DELETE AUTHOR
 const deleteAuthor = async (req, res) => {
     //#swagger.tags=['authors']
     try {
-        const userId = new ObjectId(req.params.id);
-        const response = await mongodb.getDatabase().db().collection('author').deleteOne({_id: userId});
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: "Invalid Author ID" });
+        }
+
+        const authorId = new ObjectId(req.params.id);
+
+        const response = await mongodb.getDatabase()
+            .db()
+            .collection('authors')
+            .deleteOne({ _id: authorId });
+
         if (response.deletedCount > 0) {
             res.status(204).send();
         } else {
-            res.status(500).json(response.error || 'Some error occured while deleting the author')
+            res.status(404).json({ message: "Author not found" });
         }
-    } catch (error) {
-        console.error('Database Error:', error);
-        res.status(500).json(error.message || 'Some error occurred while deleting the author');
+
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
 };
 

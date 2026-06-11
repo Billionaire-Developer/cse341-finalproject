@@ -1,101 +1,160 @@
 const mongodb = require('../data/database');
 const ObjectId = require('mongodb').ObjectId;
 
-
-// GET ALL
+// GET ALL BOOKS
 const getAllBooks = async (req, res) => {
     //#swagger.tags=['books']
     try {
-        const result = await mongodb.getDatabase().db().collection('books').find().toArray();
-    
-        res.setHeader('Content-Type', 'application/json');
+        const result = await mongodb.getDatabase()
+            .db()
+            .collection('books')
+            .find()
+            .toArray();
+
         res.status(200).json(result);
     } catch (err) {
         res.status(500).json({ message: err.message });
     }
 };
 
-// GET SINGLE
+// GET BOOK BY ID
 const getBookById = async (req, res) => {
     //#swagger.tags=['books']
     try {
-        const userId = new ObjectId(req.params.id);
-        const result = await mongodb.getDatabase().db().collection('books').find({_id: userId}).toArray();
-        
-        res.setHeader('Content-Type', 'application/json');
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: "Invalid Book ID" });
+        }
 
-        if (!result) {
-            return res.status(404).json({
-                message: "Author not found"
-            });
+        const bookId = new ObjectId(req.params.id);
+
+        const result = await mongodb.getDatabase()
+            .db()
+            .collection('books')
+            .find({ _id: bookId })
+            .toArray();
+
+        if (!result.length) {
+            return res.status(404).json({ message: "Book not found" });
         }
 
         res.status(200).json(result[0]);
+
     } catch (err) {
         res.status(500).json({ message: err.message });
     }
 };
 
-// POST
+// CREATE BOOK
 const createBook = async (req, res) => {
     //#swagger.tags=['books']
-    const books = {
-        title: req.body.title,
-        isbn: req.body.isbn,
-        publicationYear: req.body,publicationYear,
-        authorId: req.body.authorId
-    };
     try {
-        const response = await mongodb.getDatabase().db().collection('books').insertOne(books);
-        if (response.acknowledged) {
-            res.status(204).send();
-        } else {
-            res.status(500).json(response.error || 'Some error occured while creating the Author');
+        const { title, isbn, publicationYear, authorId } = req.body;
+
+        if (!title || !isbn || !publicationYear || !authorId) {
+            return res.status(400).json({
+                message: "All fields are required"
+            });
         }
+
+        if (!ObjectId.isValid(authorId)) {
+            return res.status(400).json({
+                message: "Invalid Author ID"
+            });
+        }
+
+        const book = {
+            title,
+            isbn,
+            publicationYear,
+            authorId: new ObjectId(authorId)
+        };
+
+        const response = await mongodb.getDatabase()
+            .db()
+            .collection('books')
+            .insertOne(book);
+
+        if (response.acknowledged) {
+            res.status(201).json({ id: response.insertedId });
+        } else {
+            res.status(500).json({ message: "Failed to create book" });
+        }
+
     } catch (err) {
-        res.status(400).json({
-            message: err.message
-        });
+        res.status(400).json({ message: err.message });
     }
 };
 
-// PUT
+// UPDATE BOOK
 const updateBook = async (req, res) => {
     //#swagger.tags=['books']
-    const userId = new ObjectId(req.params.id);
-    const books = {
-        title: req.body.title,
-        isbn: req.body.isbn,
-        publicationYear: req.body,publicationYear,
-        authorId: req.body.authorId
-    };
     try {
-         const response = await mongodb.getDatabase().db().collection('books').replaceOne({_id: userId}, books);
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: "Invalid Book ID" });
+        }
+
+        const bookId = new ObjectId(req.params.id);
+
+        const { title, isbn, publicationYear, authorId } = req.body;
+
+        if (!title || !isbn || !publicationYear || !authorId) {
+            return res.status(400).json({
+                message: "All fields are required"
+            });
+        }
+
+        if (!ObjectId.isValid(authorId)) {
+            return res.status(400).json({
+                message: "Invalid Author ID"
+            });
+        }
+
+        const book = {
+            title,
+            isbn,
+            publicationYear,
+            authorId: new ObjectId(authorId)
+        };
+
+        const response = await mongodb.getDatabase()
+            .db()
+            .collection('books')
+            .replaceOne({ _id: bookId }, book);
+
         if (response.modifiedCount > 0) {
             res.status(204).send();
         } else {
-            res.status(500).json(response.error || 'Some error occured while updating the author')
+            res.status(404).json({ message: "Book not found" });
         }
-    } catch (error) {
-        console.error('Database Error:', error);
-        res.status(500).json(error.message || 'Some error occurred while updating the author');
+
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
 };
 
-// DELETE
+// DELETE BOOK
 const deleteBook = async (req, res) => {
     //#swagger.tags=['books']
     try {
-        const userId = new ObjectId(req.params.id);
-        const response = await mongodb.getDatabase().db().collection('books').deleteOne({_id: userId});
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({ message: "Invalid Book ID" });
+        }
+
+        const bookId = new ObjectId(req.params.id);
+
+        const response = await mongodb.getDatabase()
+            .db()
+            .collection('books')
+            .deleteOne({ _id: bookId });
+
         if (response.deletedCount > 0) {
             res.status(204).send();
         } else {
-            res.status(500).json(response.error || 'Some error occured while deleting the author')
+            res.status(404).json({ message: "Book not found" });
         }
-    } catch (error) {
-        console.error('Database Error:', error);
-        res.status(500).json(error.message || 'Some error occurred while deleting the author');
+
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
 };
 
